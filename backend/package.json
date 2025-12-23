@@ -1,0 +1,38 @@
+{
+  "name": "railquery-api",
+  "version": "1.0.0",
+  "description": "RailQuery API - Indian Railway Enquiry Backend with LLM-powered chat",
+  "main": "src/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "railway",
+    "indian-railways",
+    "train-enquiry",
+    "express",
+    "llm",
+    "railquery",
+    "ntes",
+    "pnr-status"
+  ],
+  "author": "RailQuery",
+  "license": "MIT",
+  "homepage": "https://railquery.in",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/railquery/railquery"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "date-fns": "^3.6.0"
+  }
+}

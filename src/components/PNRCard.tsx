@@ -1,0 +1,162 @@
+'use client';
+
+import { PNRStatus } from '@/types/train';
+import { 
+  Ticket, 
+  Train, 
+  MapPin, 
+  Calendar, 
+  User, 
+  CheckCircle, 
+  XCircle,
+  Clock
+} from 'lucide-react';
+
+interface PNRCardProps {
+  pnr: PNRStatus;
+}
+
+export function PNRCard({ pnr }: PNRCardProps) {
+  const getStatusColor = (status: string) => {
+    if (status.startsWith('CNF')) return 'text-green-400 bg-green-500/20';
+    if (status.startsWith('RAC')) return 'text-yellow-400 bg-yellow-500/20';
+    if (status.startsWith('WL')) return 'text-red-400 bg-red-500/20';
+    return 'text-gray-400 bg-gray-500/20';
+  };
+
+  const getStatusIcon = (status: string) => {
+    if (status.startsWith('CNF')) return <CheckCircle className="w-4 h-4 text-green-400" />;
+    if (status.startsWith('WL')) return <XCircle className="w-4 h-4 text-red-400" />;
+    return <Clock className="w-4 h-4 text-yellow-400" />;
+  };
+
+  return (
+    <div className="glass rounded-xl overflow-hidden mt-2">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-amber-900 to-orange-900 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="bg-white/10 p-2 rounded-lg">
+              <Ticket className="w-6 h-6 text-amber-300" />
+            </div>
+            <div>
+              <p className="text-sm text-amber-200">PNR Number</p>
+              <p className="font-mono font-bold text-xl text-white tracking-wider">{pnr.pnrNumber}</p>
+            </div>
+          </div>
+          <div className={`px-3 py-1.5 rounded-full ${
+            pnr.chartStatus === 'prepared' 
+              ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+              : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+          }`}>
+            <span className="text-sm font-medium">
+              Chart {pnr.chartStatus === 'prepared' ? 'Prepared' : 'Not Prepared'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Train Info */}
+      <div className="p-4 border-b border-white/5">
+        <div className="flex items-center gap-3 mb-3">
+          <Train className="w-5 h-5 text-orange-400" />
+          <div>
+            <p className="font-semibold text-white">{pnr.trainName}</p>
+            <p className="text-sm text-gray-400 font-mono">{pnr.trainNumber}</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 mt-4">
+          <div className="flex items-start gap-2">
+            <MapPin className="w-4 h-4 text-green-400 mt-1" />
+            <div>
+              <p className="text-xs text-gray-400">From</p>
+              <p className="text-sm font-medium text-white">{pnr.boardingStation.name}</p>
+              <p className="text-xs text-gray-500 font-mono">{pnr.boardingStation.code}</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <MapPin className="w-4 h-4 text-red-400 mt-1" />
+            <div>
+              <p className="text-xs text-gray-400">To</p>
+              <p className="text-sm font-medium text-white">{pnr.destinationStation.name}</p>
+              <p className="text-xs text-gray-500 font-mono">{pnr.destinationStation.code}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Journey Details */}
+      <div className="p-4 border-b border-white/5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-gray-400" />
+          <span className="text-gray-400">Journey Date</span>
+        </div>
+        <span className="font-medium text-white">
+          {new Date(pnr.journeyDate).toLocaleDateString('en-IN', {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric'
+          })}
+        </span>
+      </div>
+
+      {/* Passenger Status */}
+      <div className="p-4">
+        <div className="flex items-center gap-2 text-sm text-gray-400 mb-3">
+          <User className="w-4 h-4" />
+          <span>Passenger Status</span>
+        </div>
+
+        <div className="space-y-3">
+          {pnr.passengers.map((passenger) => (
+            <div
+              key={passenger.number}
+              className="glass-dark rounded-lg p-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                    <span className="text-sm font-medium text-white">{passenger.number}</span>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-400">Passenger {passenger.number}</p>
+                    <p className="text-xs text-gray-500">Class: {pnr.bookingClass}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {getStatusIcon(passenger.currentStatus)}
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Booking Status</p>
+                  <p className={`text-sm font-mono px-2 py-1 rounded ${getStatusColor(passenger.bookingStatus)}`}>
+                    {passenger.bookingStatus}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Current Status</p>
+                  <p className={`text-sm font-mono px-2 py-1 rounded ${getStatusColor(passenger.currentStatus)}`}>
+                    {passenger.currentStatus}
+                  </p>
+                </div>
+              </div>
+
+              {passenger.coach && (
+                <div className="mt-3 flex items-center gap-4 text-xs text-gray-400">
+                  <span>Coach: <span className="text-white">{passenger.coach}</span></span>
+                  <span>Berth: <span className="text-white">{passenger.berth}</span></span>
+                  <span>Type: <span className="text-white">{passenger.berthType}</span></span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
