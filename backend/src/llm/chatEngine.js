@@ -1,9 +1,11 @@
 /**
  * RailQuery Chat Engine
- * Processes chat messages and generates railway-counter-style responses
+ * Now powered by Google Gemini AI for accurate train information!
+ * Falls back to static data if Gemini is unavailable
  */
 
 import { parseIntent, INTENTS } from './intentParser.js';
+import { queryGemini, queryGeminiWithSearch } from './geminiService.js';
 import {
   searchTrains,
   getTrainTimetable,
@@ -15,73 +17,63 @@ import {
   getDelayReasons
 } from '../tools/index.js';
 
+// Store conversation history for Gemini context
+const conversationHistory = new Map();
+
 /**
  * Process a chat message and return response
+ * Uses Gemini AI as primary source, falls back to static data
  */
 export async function processChat(message, sessionId = null) {
   const startTime = Date.now();
   
-  // Parse the intent
+  // Parse the intent for routing
   const parsed = parseIntent(message);
   
-  // Process based on intent
   let response;
+  let source = 'gemini';
   
   try {
-    switch (parsed.intent) {
-      case INTENTS.LIVE_STATUS:
-        response = handleLiveStatus(parsed);
-        break;
+    // Get conversation history for this session
+    const history = sessionId ? (conversationHistory.get(sessionId) || []) : [];
+    
+    // Try Gemini first for all queries
+    const geminiResult = await queryGemini(message, history);
+    
+    if (geminiResult.success) {
+      // Gemini responded successfully
+      response = {
+        success: true,
+        message: geminiResult.message,
+        source: 'gemini-ai',
+        intent: parsed.intent
+      };
+      
+      // Update conversation history
+      if (sessionId) {
+        if (!conversationHistory.has(sessionId)) {
+          conversationHistory.set(sessionId, []);
+        }
+        const hist = conversationHistory.get(sessionId);
+        hist.push({ role: 'user', content: message });
+        hist.push({ role: 'assistant', content: geminiResult.message });
         
-      case INTENTS.TRAIN_SEARCH:
-        response = handleTrainSearch(parsed);
-        break;
-        
-      case INTENTS.TRAINS_BETWEEN:
-        response = handleTrainsBetween(parsed);
-        break;
-        
-      case INTENTS.TIMETABLE:
-        response = handleTimetable(parsed);
-        break;
-        
-      case INTENTS.STATION_INFO:
-        response = handleStationInfo(parsed);
-        break;
-        
-      case INTENTS.DELAY_ANALYSIS:
-        response = handleDelayAnalysis(parsed);
-        break;
-        
-      case INTENTS.DELAY_PREDICTION:
-        response = handleDelayPrediction(parsed);
-        break;
-        
-      case INTENTS.DELAY_REASONS:
-        response = handleDelayReasons();
-        break;
-        
-      case INTENTS.PNR_STATUS:
-        response = handlePNRStatus(parsed);
-        break;
-        
-      case INTENTS.GREETING:
-        response = handleGreeting();
-        break;
-        
-      case INTENTS.HELP:
-        response = handleHelp();
-        break;
-        
-      default:
-        response = handleUnknown(parsed);
+        // Keep only last 10 messages for context
+        if (hist.length > 20) {
+          conversationHistory.set(sessionId, hist.slice(-20));
+        }
+      }
+    } else {
+      // Gemini failed, fall back to static data
+      console.log('[ChatEngine] Gemini unavailable, using static data');
+      source = 'static-data';
+      response = await handleWithStaticData(parsed);
     }
+    
   } catch (error) {
-    response = {
-      success: false,
-      message: '⚠️ System error occurred. Please try again.',
-      error: error.message
-    };
+    console.error('[ChatEngine] Error:', error);
+    source = 'static-data';
+    response = await handleWithStaticData(parsed);
   }
   
   const processingTime = Date.now() - startTime;
@@ -91,10 +83,62 @@ export async function processChat(message, sessionId = null) {
     intent: parsed.intent,
     confidence: parsed.confidence,
     response,
+    source,
     processingTime: `${processingTime}ms`,
     timestamp: new Date().toISOString(),
     sessionId
   };
+}
+
+/**
+ * Handle query with static data (fallback)
+ */
+async function handleWithStaticData(parsed) {
+  try {
+    switch (parsed.intent) {
+      case INTENTS.LIVE_STATUS:
+        return handleLiveStatus(parsed);
+        
+      case INTENTS.TRAIN_SEARCH:
+        return handleTrainSearch(parsed);
+        
+      case INTENTS.TRAINS_BETWEEN:
+        return handleTrainsBetween(parsed);
+        
+      case INTENTS.TIMETABLE:
+        return handleTimetable(parsed);
+        
+      case INTENTS.STATION_INFO:
+        return handleStationInfo(parsed);
+        
+      case INTENTS.DELAY_ANALYSIS:
+        return handleDelayAnalysis(parsed);
+        
+      case INTENTS.DELAY_PREDICTION:
+        return handleDelayPrediction(parsed);
+        
+      case INTENTS.DELAY_REASONS:
+        return handleDelayReasons();
+        
+      case INTENTS.PNR_STATUS:
+        return handlePNRStatus(parsed);
+        
+      case INTENTS.GREETING:
+        return handleGreeting();
+        
+      case INTENTS.HELP:
+        return handleHelp();
+        
+      default:
+        return handleUnknown(parsed);
+    }
+  } catch (error) {
+    return {
+      success: false,
+      message: '⚠️ System error occurred. Please try again.',
+      error: error.message
+    };
+  }
 }
 
 /**
@@ -234,26 +278,10 @@ function handlePNRStatus(parsed) {
     };
   }
   
-  // PNR status would require external API
-  // For now, return a placeholder response
   return {
     success: true,
-    message: `🎫 PNR STATUS: ${pnrNumber}`,
-    note: '⚠️ PNR status requires connection to IRCTC API. This is a demo response.',
-    pnr: {
-      pnrNumber,
-      status: 'DEMO - Connect to IRCTC API for real status',
-      trainNumber: '12301',
-      trainName: 'Howrah Rajdhani Express',
-      boardingPoint: 'NDLS',
-      destination: 'HWH',
-      dateOfJourney: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      class: '3A',
-      chartStatus: 'NOT PREPARED',
-      passengers: [
-        { number: 1, bookingStatus: 'CNF/B1/23', currentStatus: 'CNF/B1/23' }
-      ]
-    }
+    message: `🎫 **PNR STATUS: ${pnrNumber}**\n\n⚠️ PNR status requires real-time IRCTC data.\n\n📍 Please check your PNR at:\n• https://www.irctc.co.in\n• https://enquiry.indianrail.gov.in/ntes/\n• IRCTC mobile app`,
+    note: 'PNR status requires IRCTC API integration'
   };
 }
 
@@ -263,35 +291,27 @@ function handlePNRStatus(parsed) {
 function handleGreeting() {
   return {
     success: true,
-    message: `
-╔══════════════════════════════════════════════════════════════════╗
-║                                                                  ║
-║   🚂 RAILQUERY - AI रेल सूचना                                     ║
-║   AI-Powered Indian Railway Enquiry System                       ║
-║                                                                  ║
-║   https://railquery.in | https://railquery.ai                    ║
-║                                                                  ║
-╠══════════════════════════════════════════════════════════════════╣
-║                                                                  ║
-║   नमस्ते! RailQuery में आपका स्वागत है।                            ║
-║   Welcome! I'm your AI-powered Railway Assistant.                ║
-║                                                                  ║
-║   I can help you with:                                           ║
-║   • 🚂 Live Train Status    • 📋 Train Schedules                 ║
-║   • 🔍 Find Trains          • 📊 Delay Analysis                  ║
-║   • 🏛️ Station Information  • 🎫 PNR Status                      ║
-║                                                                  ║
-║   Just ask naturally - "Where is Rajdhani?" or "Trains to Mumbai"║
-║                                                                  ║
-║   Type 'help' for detailed commands.                             ║
-║                                                                  ║
-╚══════════════════════════════════════════════════════════════════╝
-    `,
+    message: `🚂 **Welcome to RailQuery AI!** 🙏
+
+नमस्ते! I'm your AI-powered Indian Railway assistant, now powered by **Google Gemini**!
+
+I can help you with:
+• 🚂 **Train Information** - "What is train 12581?"
+• 📍 **Live Status** - "Where is Rajdhani Express?"
+• 🔍 **Find Trains** - "Trains from Delhi to Mumbai"
+• 📋 **Schedules** - "Schedule of train 12301"
+• 🏛️ **Station Info** - "Tell me about New Delhi station"
+• 📊 **Delay Info** - "Is Shatabdi usually on time?"
+
+Just ask naturally in English or Hindi! 
+
+📍 For booking: https://www.irctc.co.in
+📍 For live status: https://enquiry.indianrail.gov.in`,
     suggestions: [
-      'Where is train 12301?',
+      'What is train 12581?',
       'Trains from Delhi to Mumbai',
-      'Schedule of Rajdhani Express',
-      'Delay analysis of 12951'
+      'Tell me about Rajdhani Express',
+      'Schedule of train 12301'
     ]
   };
 }
@@ -302,54 +322,47 @@ function handleGreeting() {
 function handleHelp() {
   return {
     success: true,
-    message: `
-╔══════════════════════════════════════════════════════════════════╗
-║                    📚 RAILQUERY HELP GUIDE                       ║
-║                    https://railquery.ai                          ║
-╠══════════════════════════════════════════════════════════════════╣
-║                                                                  ║
-║  🚂 LIVE STATUS                                                  ║
-║  ─────────────                                                   ║
-║  • "Where is train 12301?"                                       ║
-║  • "Track Rajdhani Express"                                      ║
-║  • "Is 12951 running on time?"                                   ║
-║                                                                  ║
-║  🔍 TRAIN SEARCH                                                 ║
-║  ─────────────                                                   ║
-║  • "Trains from Delhi to Mumbai"                                 ║
-║  • "Find train 12001"                                            ║
-║  • "NDLS to BCT trains"                                          ║
-║                                                                  ║
-║  📋 TIMETABLE                                                    ║
-║  ──────────                                                      ║
-║  • "Schedule of 12301"                                           ║
-║  • "Rajdhani timetable"                                          ║
-║  • "Route of Shatabdi Express"                                   ║
-║                                                                  ║
-║  🏛️ STATION INFO                                                 ║
-║  ─────────────                                                   ║
-║  • "Trains at NDLS"                                              ║
-║  • "Arrivals at New Delhi"                                       ║
-║  • "Departures at Mumbai Central"                                ║
-║                                                                  ║
-║  📊 DELAY ANALYSIS                                               ║
-║  ───────────────                                                 ║
-║  • "Delay analysis of 12301"                                     ║
-║  • "Is Rajdhani usually on time?"                                ║
-║  • "Why do trains get delayed?"                                  ║
-║                                                                  ║
-║  🎫 PNR STATUS                                                   ║
-║  ───────────                                                     ║
-║  • "PNR status 1234567890"                                       ║
-║  • "Check PNR 1234567890"                                        ║
-║                                                                  ║
-╚══════════════════════════════════════════════════════════════════╝
-    `,
-    quickCommands: {
-      liveStatus: ['12301', '12951', '12001', '22435'],
-      popularRoutes: ['Delhi to Mumbai', 'Howrah to Delhi', 'Chennai to Bangalore'],
-      stations: ['NDLS', 'BCT', 'HWH', 'MAS', 'SBC']
-    }
+    message: `📚 **RailQuery AI Help Guide**
+
+**🚂 Train Information**
+• "What is train 12581?"
+• "Tell me about Rajdhani Express"
+• "Train 12301 details"
+
+**🔍 Find Trains**
+• "Trains from Delhi to Mumbai"
+• "How to go from Chennai to Bangalore?"
+• "NDLS to BCT trains"
+
+**📋 Schedules & Routes**
+• "Schedule of train 12301"
+• "Route of Shatabdi Express"
+• "Timings of Vande Bharat"
+
+**🏛️ Station Information**
+• "Tell me about New Delhi station"
+• "Trains at Howrah"
+• "What is station code for Mumbai?"
+
+**📊 Delay & Analysis**
+• "Is Rajdhani usually on time?"
+• "Delay patterns of train 12951"
+• "Why do trains get delayed?"
+
+**Tips:**
+• You can ask in natural English or Hindi
+• Include train numbers for accurate results
+• For live status, I'll direct you to NTES
+
+🔗 **Useful Links:**
+• IRCTC: https://www.irctc.co.in
+• NTES: https://enquiry.indianrail.gov.in`,
+    suggestions: [
+      'What is train 12581?',
+      'Trains from Delhi to Chennai',
+      'Tell me about Howrah station',
+      'Delay analysis of 12301'
+    ]
   };
 }
 
@@ -359,27 +372,20 @@ function handleHelp() {
 function handleUnknown(parsed) {
   return {
     success: false,
-    message: `
-╔══════════════════════════════════════════════════════════════════╗
-║  ⚠️ समझ नहीं आया। I didn't understand your query.                ║
-╠══════════════════════════════════════════════════════════════════╣
-║                                                                  ║
-║  Please try one of these formats:                                ║
-║                                                                  ║
-║  • "Where is train 12301?"                                       ║
-║  • "Trains from Delhi to Mumbai"                                 ║
-║  • "Schedule of 12951"                                           ║
-║  • "Trains at New Delhi station"                                 ║
-║                                                                  ║
-║  Type 'help' for complete command list.                          ║
-║  Visit https://railquery.ai for more info.                       ║
-║                                                                  ║
-╚══════════════════════════════════════════════════════════════════╝
-    `,
+    message: `❓ I'm not sure how to help with that.
+
+**Try asking:**
+• "What is train 12581?"
+• "Trains from Delhi to Mumbai"
+• "Schedule of Rajdhani Express"
+• "Tell me about New Delhi station"
+
+Or type **'help'** for complete guide.
+
+📍 For live train status: https://enquiry.indianrail.gov.in`,
     suggestions: [
-      'Where is train 12301?',
+      'What is train 12581?',
       'Trains from Delhi to Mumbai',
-      'Schedule of Rajdhani Express',
       'help'
     ],
     receivedQuery: parsed.originalQuery
