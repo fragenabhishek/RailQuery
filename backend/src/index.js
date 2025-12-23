@@ -9,8 +9,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { trainRoutes, stationRoutes, statusRoutes, chatRoutes, delayRoutes, fareRoutes } from './routes/index.js';
-import exportRoutes from './routes/exportRoutes.js';
+import { trainRoutes, stationRoutes, statusRoutes, chatRoutes } from './routes/index.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -31,21 +30,19 @@ app.use((req, res, next) => {
 app.get('/', (req, res) => {
   res.json({
     name: 'RailQuery API',
-    version: '2.0.0',
-    description: 'AI-Powered Indian Railway Enquiry System',
+    version: '2.1.0',
+    description: 'AI-Powered Indian Railway Enquiry System (Gemini)',
     website: 'https://railquery.in',
-    documentation: 'https://railquery.ai/docs',
-    disclaimer: '⚠️ Static reference data for educational purposes. For live status, visit NTES.',
+    disclaimer: '⚠️ Reference data for educational purposes. For live status, use NTES links below.',
     endpoints: {
       chat: {
-        'POST /api/chat': 'Process a natural language query (LLM-powered)',
+        'POST /api/chat': 'AI-powered natural language query (Gemini)',
         'GET /api/chat/suggestions': 'Get query suggestions'
       },
       trains: {
         'GET /api/trains/search': 'Search trains (params: source, destination, trainNumber, trainName)',
         'GET /api/trains/:trainNumber': 'Get train details',
-        'GET /api/trains/:trainNumber/timetable': 'Get train timetable',
-        'GET /api/trains/between/:source/:destination': 'Get trains between stations'
+        'GET /api/trains/:trainNumber/timetable': 'Get train timetable'
       },
       stations: {
         'GET /api/stations/search?q=': 'Search stations',
@@ -53,39 +50,20 @@ app.get('/', (req, res) => {
         'GET /api/stations/:code/trains': 'Get trains at station'
       },
       status: {
-        'GET /api/status/live/:trainNumber': 'Get train status (simulated)',
-        'GET /api/status/delay/:trainNumber': 'Get delay analysis'
-      },
-      delay: {
-        'GET /api/delay/:trainNumber': 'Historical delay analysis',
-        'GET /api/delay/:trainNumber/predict': 'Delay prediction',
-        'GET /api/delay/info/reasons': 'Common delay reasons'
-      },
-      fare: {
-        'GET /api/fare/estimate': 'Estimate fare (params: distance, class, trainType)',
-        'GET /api/fare/train/:trainNumber': 'Get fares for specific train',
-        'GET /api/fare/classes': 'List all travel classes'
-      },
-      export: {
-        'GET /api/export/trains': 'Export all trains (JSON/CSV)',
-        'GET /api/export/stations': 'Export all stations (JSON/CSV)',
-        'GET /api/export/train/:trainNumber': 'Export train with route',
-        'GET /api/export/summary': 'Export API summary'
+        'GET /api/status/live/:trainNumber': 'Get train info (redirects to NTES for live data)'
       }
     },
     examples: {
-      chat: 'POST /api/chat with body { "message": "Where is train 12301?" }',
-      trainSearch: 'GET /api/trains/search?source=NDLS&destination=BCT',
-      fareEstimate: 'GET /api/fare/estimate?distance=1000&class=3A&trainType=Rajdhani',
-      delayAnalysis: 'GET /api/delay/12301',
-      exportCSV: 'GET /api/export/trains?format=csv'
+      chat: 'POST /api/chat with body { "message": "What is train 12581?" }',
+      trainSearch: 'GET /api/trains/search?source=NDLS&destination=BCT'
     },
     officialLinks: {
-      liveStatus: 'https://enquiry.indianrail.gov.in/mntes/',
+      liveTrainStatus: 'https://enquiry.indianrail.gov.in/mntes/',
       booking: 'https://www.irctc.co.in',
-      pnrStatus: 'https://www.irctc.co.in/online-charts/pnr-status'
+      pnrStatus: 'https://www.irctc.co.in/online-charts/pnr-status',
+      spotYourTrain: 'https://enquiry.indianrail.gov.in/ntes/'
     },
-    openSource: 'https://github.com/railquery/railquery'
+    note: 'For accurate live status, PNR, and fares - always use official IRCTC/NTES links above.'
   });
 });
 
@@ -94,17 +72,15 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
     service: 'RailQuery API',
-    version: '2.0.0',
+    version: '2.1.0',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     nodeVersion: process.version,
     features: [
-      'Natural Language Chat',
-      'Train Search & Timetable',
-      'Fare Estimation',
-      'Delay Analysis',
-      'Data Export (JSON/CSV)',
-      'Official Links Redirect'
+      'Gemini AI Chat',
+      'Train Search (5,200+ trains)',
+      'Station Search (8,900+ stations)',
+      'Official NTES Links'
     ]
   });
 });
@@ -114,9 +90,6 @@ app.use('/api/trains', trainRoutes);
 app.use('/api/stations', stationRoutes);
 app.use('/api/status', statusRoutes);
 app.use('/api/chat', chatRoutes);
-app.use('/api/delay', delayRoutes);
-app.use('/api/fare', fareRoutes);
-app.use('/api/export', exportRoutes);
 
 // Official links redirects (SEO friendly)
 app.get('/live/:trainNumber', (req, res) => {
@@ -158,33 +131,29 @@ app.listen(PORT, () => {
   console.log(`
 ╔══════════════════════════════════════════════════════════════════╗
 ║                                                                  ║
-║   🚂 RAILQUERY API SERVER v2.0                                   ║
-║   AI-Powered Indian Railway Enquiry System                       ║
+║   🚂 RAILQUERY API SERVER v2.1                                   ║
+║   AI-Powered Indian Railway Enquiry (Gemini)                     ║
 ║                                                                  ║
 ║   https://railquery.in | https://railquery.ai                    ║
 ║                                                                  ║
 ╠══════════════════════════════════════════════════════════════════╣
 ║                                                                  ║
-║   Server running on: http://localhost:${PORT}                       ║
+║   Server: http://localhost:${PORT}                                  ║
 ║   Environment: ${(process.env.NODE_ENV || 'development').padEnd(15)}                        ║
-║   Node.js: ${process.version.padEnd(19)}                        ║
 ║                                                                  ║
-║   NEW in v2.0:                                                   ║
-║   ✅ Fare Estimation API                                         ║
-║   ✅ Delay Analysis & Predictions                                 ║
-║   ✅ Data Export (JSON/CSV)                                       ║
-║   ✅ Official Links Redirect                                      ║
+║   Features:                                                      ║
+║   ✅ Gemini AI Chat - Natural language queries                   ║
+║   ✅ Train Search - 5,200+ trains                                 ║
+║   ✅ Station Search - 8,900+ stations                             ║
+║   ✅ NTES Links - Redirect to official live status               ║
 ║                                                                  ║
 ║   API Endpoints:                                                 ║
-║   • POST /api/chat             - LLM-powered chat                ║
+║   • POST /api/chat             - AI-powered chat                 ║
 ║   • GET  /api/trains/search    - Search trains                   ║
-║   • GET  /api/fare/estimate    - Fare calculator                 ║
-║   • GET  /api/delay/:id        - Delay analysis                  ║
-║   • GET  /api/export/trains    - Export data                     ║
+║   • GET  /api/stations/search  - Search stations                 ║
+║   • GET  /live/:trainNumber    - Redirect to NTES                ║
 ║                                                                  ║
-║   ⚠️  Static data for demo. For live status: NTES                ║
-║                                                                  ║
-║   Open Source: github.com/railquery/railquery                    ║
+║   ⚠️  For live status, PNR, fares: Use official NTES/IRCTC       ║
 ║                                                                  ║
 ╚══════════════════════════════════════════════════════════════════╝
   `);

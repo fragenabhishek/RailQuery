@@ -98,7 +98,13 @@ function renderDataCard(data: Message['data']): React.ReactNode {
       return <StationInfoCard info={data.payload as StationInfo} />;
     case 'search':
       const searchResult = data.payload as SearchResult;
-      return <TrainSearchCard trains={searchResult.trains} source={typeof searchResult.source === 'string' ? searchResult.source : searchResult.source.name} destination={typeof searchResult.destination === 'string' ? searchResult.destination : searchResult.destination.name} />;
+      const sourceName = searchResult?.source 
+        ? (typeof searchResult.source === 'string' ? searchResult.source : searchResult.source?.name || 'Unknown') 
+        : 'Unknown';
+      const destName = searchResult?.destination 
+        ? (typeof searchResult.destination === 'string' ? searchResult.destination : searchResult.destination?.name || 'Unknown') 
+        : 'Unknown';
+      return <TrainSearchCard trains={searchResult?.trains || []} source={sourceName} destination={destName} />;
     default:
       return null;
   }

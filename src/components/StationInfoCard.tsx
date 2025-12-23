@@ -11,8 +11,20 @@ interface StationInfoCardProps {
 export function StationInfoCard({ info }: StationInfoCardProps) {
   const [activeTab, setActiveTab] = useState<'arrivals' | 'departures'>('arrivals');
 
-  const getDelayBadge = (delay: number) => {
-    if (delay === 0) {
+  if (!info) {
+    return (
+      <div className="glass rounded-xl overflow-hidden mt-2 p-4 text-center text-gray-400">
+        <p>Station information not available</p>
+      </div>
+    );
+  }
+
+  const station = info.station || { name: 'Unknown Station', code: 'N/A' };
+  const arrivals = info.arrivals || [];
+  const departures = info.departures || [];
+
+  const getDelayBadge = (delay: number | undefined) => {
+    if (!delay || delay === 0) {
       return <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/20 text-green-400">On Time</span>;
     }
     return (
@@ -31,8 +43,8 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
             <Building2 className="w-6 h-6 text-teal-300" />
           </div>
           <div>
-            <h3 className="font-semibold text-white">{info.station.name}</h3>
-            <p className="text-sm text-gray-300 font-mono">{info.station.code}</p>
+            <h3 className="font-semibold text-white">{station.name}</h3>
+            <p className="text-sm text-gray-300 font-mono">{station.code}</p>
           </div>
         </div>
       </div>
@@ -48,7 +60,7 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
           }`}
         >
           <ArrowDownToLine className="w-4 h-4" />
-          Arrivals ({info.arrivals.length})
+          Arrivals ({arrivals.length})
         </button>
         <button
           onClick={() => setActiveTab('departures')}
@@ -59,7 +71,7 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
           }`}
         >
           <ArrowUpFromLine className="w-4 h-4" />
-          Departures ({info.departures.length})
+          Departures ({departures.length})
         </button>
       </div>
 
@@ -67,7 +79,9 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
       <div className="p-4">
         {activeTab === 'arrivals' ? (
           <div className="space-y-3">
-            {info.arrivals.map((arrival, index) => (
+            {arrivals.length === 0 ? (
+              <p className="text-gray-400 text-center py-4">No arrivals data available</p>
+            ) : arrivals.map((arrival, index) => (
               <div
                 key={index}
                 className="glass-dark rounded-lg p-3 hover:bg-white/5 transition-colors"
@@ -75,19 +89,19 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <Train className="w-4 h-4 text-green-400" />
-                    <span className="font-medium text-white">{arrival.trainName}</span>
-                    <span className="text-xs text-gray-500 font-mono">{arrival.trainNumber}</span>
+                    <span className="font-medium text-white">{arrival?.trainName || 'Unknown'}</span>
+                    <span className="text-xs text-gray-500 font-mono">{arrival?.trainNumber || 'N/A'}</span>
                   </div>
-                  {getDelayBadge(arrival.delay)}
+                  {getDelayBadge(arrival?.delay)}
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <div className="text-gray-400">
-                    From: <span className="text-gray-300">{arrival.from.name}</span>
+                    From: <span className="text-gray-300">{arrival?.from?.name || 'Unknown'}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Clock className="w-3 h-3 text-gray-500" />
-                    <span className="font-mono text-green-400">{arrival.expectedArrival}</span>
-                    {arrival.platform && (
+                    <span className="font-mono text-green-400">{arrival?.expectedArrival || 'N/A'}</span>
+                    {arrival?.platform && (
                       <span className="text-xs text-gray-500">PF {arrival.platform}</span>
                     )}
                   </div>
@@ -97,7 +111,9 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
           </div>
         ) : (
           <div className="space-y-3">
-            {info.departures.map((departure, index) => (
+            {departures.length === 0 ? (
+              <p className="text-gray-400 text-center py-4">No departures data available</p>
+            ) : departures.map((departure, index) => (
               <div
                 key={index}
                 className="glass-dark rounded-lg p-3 hover:bg-white/5 transition-colors"
@@ -105,19 +121,19 @@ export function StationInfoCard({ info }: StationInfoCardProps) {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <Train className="w-4 h-4 text-orange-400" />
-                    <span className="font-medium text-white">{departure.trainName}</span>
-                    <span className="text-xs text-gray-500 font-mono">{departure.trainNumber}</span>
+                    <span className="font-medium text-white">{departure?.trainName || 'Unknown'}</span>
+                    <span className="text-xs text-gray-500 font-mono">{departure?.trainNumber || 'N/A'}</span>
                   </div>
-                  {getDelayBadge(departure.delay)}
+                  {getDelayBadge(departure?.delay)}
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <div className="text-gray-400">
-                    To: <span className="text-gray-300">{departure.to.name}</span>
+                    To: <span className="text-gray-300">{departure?.to?.name || 'Unknown'}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Clock className="w-3 h-3 text-gray-500" />
-                    <span className="font-mono text-orange-400">{departure.expectedDeparture}</span>
-                    {departure.platform && (
+                    <span className="font-mono text-orange-400">{departure?.expectedDeparture || 'N/A'}</span>
+                    {departure?.platform && (
                       <span className="text-xs text-gray-500">PF {departure.platform}</span>
                     )}
                   </div>

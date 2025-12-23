@@ -2,7 +2,7 @@ import { ParsedQuery, QueryIntent } from '@/types/train';
 
 // Patterns for extracting information from natural language queries
 const patterns = {
-  trainNumber: /\b(\d{4,5})\b/,
+  trainNumber: /\b(\d{4,6})\b/,  // Indian train numbers can be 4-6 digits
   pnrNumber: /\b(\d{10})\b/,
   stationCode: /\b([A-Z]{2,5})\b/i,
   date: /\b(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})\b/,
@@ -12,9 +12,19 @@ const patterns = {
 
 // Intent patterns
 const intentPatterns: { pattern: RegExp; intent: QueryIntent }[] = [
+  // Help - check early since "help" is common
+  { pattern: /^help$/i, intent: 'help' },
+  { pattern: /\bhelp\b|what\s+can\s+you\s+do|how\s+to\s+use|features/i, intent: 'help' },
+  
+  // Greeting
+  { pattern: /^(hi|hello|hey|namaste|good\s+(morning|afternoon|evening))$/i, intent: 'greeting' },
+  { pattern: /^(hi|hello|hey|namaste)\b/i, intent: 'greeting' },
+  
   // Live status queries
   { pattern: /where\s+is|running\s+status|live\s+status|current\s+(location|status)|train\s+status|track/i, intent: 'live-status' },
   { pattern: /is\s+.*\s+(on\s+time|late|delay)/i, intent: 'live-status' },
+  { pattern: /what\s+is\s+train/i, intent: 'live-status' },
+  { pattern: /^train\s+\d+/i, intent: 'live-status' },
   
   // Schedule queries
   { pattern: /schedule|time\s*table|route|stops|halts/i, intent: 'schedule' },
@@ -23,6 +33,7 @@ const intentPatterns: { pattern: RegExp; intent: QueryIntent }[] = [
   
   // PNR queries
   { pattern: /pnr|booking\s+status|ticket\s+status|reservation/i, intent: 'pnr-status' },
+  { pattern: /check\s+pnr/i, intent: 'pnr-status' },
   
   // Trains between stations
   { pattern: /trains?\s+(from|between)|from\s+.*\s+to|find\s+train|search\s+train|book/i, intent: 'trains-between' },
@@ -31,12 +42,6 @@ const intentPatterns: { pattern: RegExp; intent: QueryIntent }[] = [
   // Station info
   { pattern: /arrivals?\s+at|departures?\s+at|station\s+(info|board)|at\s+.*\s+station/i, intent: 'station-info' },
   { pattern: /trains?\s+at\s+/i, intent: 'station-info' },
-  
-  // Greeting
-  { pattern: /^(hi|hello|hey|namaste|good\s+(morning|afternoon|evening))/i, intent: 'greeting' },
-  
-  // Help
-  { pattern: /help|what\s+can\s+you\s+do|how\s+to\s+use|features/i, intent: 'help' },
 ];
 
 // Common train name keywords
@@ -67,14 +72,17 @@ export function parseQuery(query: string): ParsedQuery {
     }
   }
   
-  // If train number is present and no specific intent, assume live status
-  if (intent === 'unknown' && patterns.trainNumber.test(query)) {
-    intent = 'live-status';
-  }
-  
-  // If PNR number is present, override to PNR status
+  // If PNR number is present (10 digits), override to PNR status
   if (patterns.pnrNumber.test(query)) {
     intent = 'pnr-status';
+  }
+  // If train number is present (4-6 digits) and no specific intent, assume live status
+  else if (intent === 'unknown' && patterns.trainNumber.test(query)) {
+    intent = 'live-status';
+  }
+  // If query is ONLY a number (4-6 digits), treat as train number lookup
+  else if (intent === 'unknown' && /^\d{4,6}$/.test(query.trim())) {
+    intent = 'live-status';
   }
   
   // Extract entities
@@ -162,44 +170,44 @@ export function generateResponse(intent: QueryIntent, success: boolean, data?: u
   if (!success) {
     switch (intent) {
       case 'live-status':
-        return "I couldn't find the live status for that train. Please check the train number and try again.";
+        return "Train not found. Please check the train number and try again. Our database has 5,200+ trains.";
       case 'schedule':
-        return "I couldn't find the schedule for that train. Please verify the train number or name.";
+        return "Could not find this train's schedule. Please verify the train number or name.";
       case 'pnr-status':
-        return "I couldn't fetch the PNR status. Please ensure you've entered a valid 10-digit PNR number.";
+        return "⚠️ PNR status requires live IRCTC data.\n\n👉 Check your PNR at **irctc.co.in** or use the official IRCTC app.";
       case 'trains-between':
-        return "I couldn't find trains between those stations. Please check the station names and try again.";
+        return "No trains found between those stations. Try using station codes (e.g., NDLS for New Delhi, BCT for Mumbai Central).";
       case 'station-info':
-        return "I couldn't find information for that station. Please check the station name or code.";
+        return "Station not found. Please check the station name or use the station code (e.g., NDLS, HWH, BCT).";
       default:
-        return "I'm sorry, I couldn't understand your request. Could you please rephrase it?";
+        return "I couldn't understand your request. Try asking about train numbers, schedules, or routes.";
     }
   }
   
   switch (intent) {
     case 'greeting':
-      return "नमस्ते! 🙏 Welcome to **RailQuery** - Your AI-powered Indian Railway assistant.\n\nI can help you with:\n\n• **Live train status** - \"Where is train 12301?\"\n• **Train schedules** - \"Show schedule of Rajdhani Express\"\n• **PNR status** - \"Check PNR 1234567890\"\n• **Find trains** - \"Trains from Delhi to Mumbai\"\n• **Station info** - \"Arrivals at New Delhi\"\n• **Delay analysis** - \"Is Rajdhani usually on time?\"\n\nHow can I help you today?";
+      return "🚂 **Welcome to RailQuery!**\n\nI provide **reference train information** from Indian Railways.\n\n**What I can help with:**\n• Train details - \"What is train 12301?\"\n• Train schedules - \"Schedule of Rajdhani\"\n• Find trains - \"Trains from Delhi to Mumbai\"\n• Station info - \"Trains at New Delhi\"\n\n**For LIVE status & bookings:**\n• 🔴 **NTES** - enquiry.indianrail.gov.in\n• 🎫 **IRCTC** - irctc.co.in\n\nHow can I help you?";
     
     case 'help':
-      return "Here's what **RailQuery** can do for you:\n\n🚂 **Track Live Trains**\n\"Where is 12301?\" or \"Track Rajdhani Express\"\n\n📋 **Train Schedules**\n\"Schedule of train 12951\" or \"Shatabdi timetable\"\n\n🎫 **PNR Status**\n\"Check PNR 1234567890\"\n\n🔍 **Find Trains**\n\"Trains from Mumbai to Delhi tomorrow\"\n\n🏛️ **Station Info**\n\"Arrivals at NDLS\" or \"Trains at New Delhi\"\n\n📊 **Delay Analysis**\n\"Delay analysis of 12301\" or \"Is train 12951 usually on time?\"\n\nJust type your question naturally!";
+      return "**RailQuery - Train Information Guide**\n\n🚂 **Search Trains**\n\"What is train 12301?\" or \"Search Rajdhani\"\n\n📋 **Schedules**\n\"Schedule of 12951\" or \"Shatabdi route\"\n\n🔍 **Find Trains**\n\"Trains from Mumbai to Delhi\"\n\n🏛️ **Station Info**\n\"Trains at NDLS\"\n\n⚠️ **Note:** We show reference schedules only.\nFor **live running status**, please visit **NTES** (link provided in results).";
     
     case 'live-status':
-      return "Here's the live status:";
+      return "📋 **Train Information** (Reference Schedule)";
     
     case 'schedule':
-      return "Here's the train schedule:";
+      return "📋 **Train Schedule** (Reference Data)";
     
     case 'pnr-status':
-      return "Here's your PNR status:";
+      return "⚠️ PNR status requires real-time IRCTC access:";
     
     case 'trains-between':
-      return "I found these trains:";
+      return "🔍 **Found these trains:**";
     
     case 'station-info':
-      return "Here's the station information:";
+      return "🏛️ **Station Information:**";
     
     default:
-      return "I'm not sure what you're looking for. You can ask me about:\n• Live train status\n• Train schedules\n• PNR status\n• Trains between stations\n• Station arrivals/departures\n• Delay analysis";
+      return "🤔 I didn't quite understand that.\n\n**Try these examples:**\n• **Train info:** \"12301\" or \"What is train 12301\"\n• **Schedules:** \"Schedule of Rajdhani\"\n• **Find trains:** \"Delhi to Mumbai trains\"\n• **Help:** Type \"Help\" to see all options";
   }
 }
 
@@ -209,13 +217,13 @@ export function getFollowUpSuggestions(intent: QueryIntent): string[] {
       return [
         "Show full route",
         "Schedule of this train",
-        "Delay analysis"
+        "Trains from Delhi to Mumbai"
       ];
     case 'schedule':
       return [
         "Track this train live",
         "Find similar trains",
-        "Delay analysis"
+        "Check another train"
       ];
     case 'trains-between':
       return [

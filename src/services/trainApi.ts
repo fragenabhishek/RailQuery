@@ -9,6 +9,72 @@ import * as railwayData from './railwayData';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+// Session management for chat context
+let sessionId: string | null = null;
+
+function getSessionId(): string {
+  if (typeof window === 'undefined') return 'server-session';
+  
+  if (!sessionId) {
+    sessionId = localStorage.getItem('railquery_session_id');
+    if (!sessionId) {
+      sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      localStorage.setItem('railquery_session_id', sessionId);
+    }
+  }
+  return sessionId;
+}
+
+// Recent searches management
+const MAX_RECENT_SEARCHES = 10;
+
+export function getRecentSearches(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const searches = localStorage.getItem('railquery_recent_searches');
+    return searches ? JSON.parse(searches) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addRecentSearch(query: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const searches = getRecentSearches();
+    // Remove if already exists (to move to top)
+    const filtered = searches.filter(s => s.toLowerCase() !== query.toLowerCase());
+    // Add to beginning
+    filtered.unshift(query);
+    // Keep only last N
+    const trimmed = filtered.slice(0, MAX_RECENT_SEARCHES);
+    localStorage.setItem('railquery_recent_searches', JSON.stringify(trimmed));
+  } catch {
+    // Ignore localStorage errors
+  }
+}
+
+export function clearRecentSearches(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem('railquery_recent_searches');
+}
+
+// Popular trains (most searched in India)
+export function getPopularTrains(): { number: string; name: string }[] {
+  return [
+    { number: '12301', name: 'Howrah Rajdhani' },
+    { number: '12302', name: 'New Delhi Rajdhani' },
+    { number: '12951', name: 'Mumbai Rajdhani' },
+    { number: '12952', name: 'Delhi Rajdhani' },
+    { number: '12259', name: 'Sealdah Duronto' },
+    { number: '12001', name: 'Bhopal Shatabdi' },
+    { number: '12002', name: 'New Delhi Shatabdi' },
+    { number: '22691', name: 'Rajdhani Express' },
+    { number: '12309', name: 'Rajdhani Express' },
+    { number: '12381', name: 'Poorva Express' },
+  ];
+}
+
 export function getSuggestedQueries(): string[] {
   return [
     "Where is train 12301?",
@@ -23,19 +89,40 @@ export async function processQuery(parsedQuery: ParsedQuery): Promise<{
   success: boolean;
   message?: string;
   data?: LiveStatus | TrainSchedule | PNRStatus | StationInfo | SearchResult;
+  isTextResponse?: boolean;
 }> {
+  // Save to recent searches
+  if (parsedQuery.originalQuery && parsedQuery.originalQuery.length > 3) {
+    addRecentSearch(parsedQuery.originalQuery);
+  }
+
   try {
-    // First, try to call the backend API
+    // First, try to call the backend API with session ID for context
     const response = await fetch(`${API_BASE_URL}/api/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ message: parsedQuery.originalQuery }),
+      body: JSON.stringify({ 
+        message: parsedQuery.originalQuery,
+        sessionId: getSessionId()  // Send session ID for chat context
+      }),
     });
 
     if (response.ok) {
       const data = await response.json();
+      
+      // If response is from Gemini AI, return the text message directly
+      if (data.source === 'gemini' || data.response?.source === 'gemini-ai') {
+        const geminiMessage = data.response?.message || data.message || 'No response from AI';
+        return {
+          success: true,
+          message: geminiMessage,
+          isTextResponse: true,
+        };
+      }
+      
+      // Otherwise try to transform structured response
       return {
         success: true,
         data: transformBackendResponse(data, parsedQuery.intent),
@@ -80,8 +167,8 @@ async function processQueryLocal(parsedQuery: ParsedQuery): Promise<{
 }
 
 /**
- * Get live status using real train data
- * Note: Position/delay is simulated, but train info is real
+ * Get train info using real data from DataMeet database
+ * Shows only verified schedule data - no fake live status
  */
 function getLocalLiveStatus(trainIdentifier?: string): { success: boolean; data?: LiveStatus; message?: string } {
   if (!trainIdentifier) {
@@ -104,57 +191,39 @@ function getLocalLiveStatus(trainIdentifier?: string): { success: boolean; data?
     };
   }
 
-  // Get route coordinates for the train
-  const routeCoords = railwayData.getTrainRouteCoordinates(train.trainNumber);
-  
-  // Simulate current position (middle of route)
-  const midPoint = routeCoords && routeCoords.length > 0 
-    ? routeCoords[Math.floor(routeCoords.length / 2)]
-    : [77.2090, 28.6139]; // Default to Delhi
-
-  // Simulate delay (random for demo)
-  const delays = [0, 0, 5, 10, 15, 20, -5]; // Possible delays
-  const delay = delays[Math.floor(Math.random() * delays.length)];
-  
-  const status: LiveStatus['status'] = delay > 10 ? 'delayed' : delay < 0 ? 'early' : 'on-time';
-
-  const mockStatus: LiveStatus = {
+  // Return ONLY verified data - no fake delays or positions
+  const trainInfo: LiveStatus = {
     trainNumber: train.trainNumber,
     trainName: train.trainName,
-    currentStation: { code: 'EN-ROUTE', name: 'En Route' },
+    // Source and destination from real data
     lastStation: train.source,
     nextStation: train.destination,
-    delay,
-    status,
-    lastUpdated: new Date().toISOString(),
-    expectedArrival: train.arrivalTime,
+    // Schedule times from real data
     scheduledArrival: train.arrivalTime,
-    position: { lat: midPoint[1], lng: midPoint[0] },
+    expectedArrival: train.arrivalTime,
+    // No fake status - user should check NTES for live status
+    status: 'unknown',
+    delay: 0,
+    lastUpdated: new Date().toISOString(),
     route: [
       {
         station: train.source,
         scheduledArrival: '--',
         scheduledDeparture: train.departureTime,
-        actualDeparture: train.departureTime,
-        delay: 0,
-        platform: 1,
-        distance: 0,
-        status: 'departed',
+        status: 'upcoming',
         dayNumber: 1,
       },
       {
         station: train.destination,
         scheduledArrival: train.arrivalTime,
         scheduledDeparture: '--',
-        delay,
-        distance: 0, // We don't have this in the data service
         status: 'upcoming',
         dayNumber: train.duration.includes('h') ? (parseInt(train.duration) > 24 ? 2 : 1) : 1,
       },
     ],
   };
 
-  return { success: true, data: mockStatus };
+  return { success: true, data: trainInfo };
 }
 
 /**
@@ -352,8 +421,4 @@ export async function searchStations(query: string): Promise<Station[]> {
 
 export function getDataStats() {
   return railwayData.getDataStats();
-}
-
-export function getPopularTrains(): Train[] {
-  return railwayData.getPopularTrains(20);
 }

@@ -9,14 +9,20 @@ import { LoadingIndicator } from '@/components/LoadingIndicator';
 import { Disclaimer } from '@/components/Disclaimer';
 import { Message, LiveStatus, TrainSchedule, PNRStatus, StationInfo, SearchResult } from '@/types/train';
 import { parseQuery, generateResponse, getFollowUpSuggestions } from '@/services/queryParser';
-import { processQuery, getSuggestedQueries } from '@/services/trainApi';
+import { processQuery, getSuggestedQueries, getRecentSearches, getPopularTrains, clearRecentSearches } from '@/services/trainApi';
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>(getSuggestedQueries());
   const [showSidebar, setShowSidebar] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Load recent searches on mount
+  useEffect(() => {
+    setRecentSearches(getRecentSearches());
+  }, []);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -53,25 +59,42 @@ export default function Home() {
       // Process the query
       const result = await processQuery(parsedQuery);
       
-      // Generate response
-      const responseText = result.success 
-        ? generateResponse(parsedQuery.intent, true) 
-        : result.message || generateResponse(parsedQuery.intent, false);
+      // Check if this is a Gemini text response
+      if (result.isTextResponse && result.message) {
+        // Show Gemini's text response directly
+        const botMessage: Message = {
+          id: `bot-${Date.now()}`,
+          type: 'bot',
+          content: result.message,
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, botMessage]);
+        setSuggestions([
+          "Check another train",
+          "Trains from Delhi to Mumbai",
+          "Schedule of Shatabdi Express",
+        ]);
+      } else {
+        // Generate response for local data
+        const responseText = result.success 
+          ? generateResponse(parsedQuery.intent, true) 
+          : result.message || generateResponse(parsedQuery.intent, false);
 
-      // Create bot message
-      const botMessage: Message = {
-        id: `bot-${Date.now()}`,
-        type: 'bot',
-        content: responseText,
-        timestamp: new Date(),
-        data: result.success && result.data ? {
-          type: getDataType(parsedQuery.intent),
-          payload: result.data as LiveStatus | TrainSchedule | PNRStatus | StationInfo | SearchResult,
-        } : undefined,
-      };
+        // Create bot message with data cards
+        const botMessage: Message = {
+          id: `bot-${Date.now()}`,
+          type: 'bot',
+          content: responseText,
+          timestamp: new Date(),
+          data: result.success && result.data ? {
+            type: getDataType(parsedQuery.intent),
+            payload: result.data as LiveStatus | TrainSchedule | PNRStatus | StationInfo | SearchResult,
+          } : undefined,
+        };
 
-      setMessages(prev => [...prev, botMessage]);
-      setSuggestions(getFollowUpSuggestions(parsedQuery.intent));
+        setMessages(prev => [...prev, botMessage]);
+        setSuggestions(getFollowUpSuggestions(parsedQuery.intent));
+      }
     } catch (error) {
       const errorMessage: Message = {
         id: `bot-${Date.now()}`,
@@ -83,6 +106,8 @@ export default function Home() {
       setSuggestions(getSuggestedQueries());
     } finally {
       setIsLoading(false);
+      // Update recent searches
+      setRecentSearches(getRecentSearches());
     }
   };
 
@@ -227,11 +252,6 @@ export default function Home() {
               label="Station Info" 
               onClick={() => handleSendMessage("Arrivals at New Delhi")} 
             />
-            <SidebarButton 
-              icon="📊" 
-              label="Delay Analysis" 
-              onClick={() => handleSendMessage("Delay analysis of 12301")} 
-            />
 
             <div className="pt-4 border-t border-white/10">
               <Link 
@@ -243,6 +263,50 @@ export default function Home() {
                 <span className="text-lg">📃</span>
                 <span>Browse All Trains</span>
               </Link>
+            </div>
+
+            {/* Recent Searches */}
+            {recentSearches.length > 0 && (
+              <div className="pt-4 border-t border-white/10">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs text-gray-500 uppercase tracking-wide">Recent</span>
+                  <button 
+                    onClick={() => { clearRecentSearches(); setRecentSearches([]); }}
+                    className="text-xs text-gray-500 hover:text-gray-400"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="space-y-1">
+                  {recentSearches.slice(0, 5).map((search, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => { handleSendMessage(search); setRecentSearches(getRecentSearches()); }}
+                      className="w-full text-left px-2 py-1.5 rounded text-xs text-gray-400 
+                               hover:bg-white/5 hover:text-gray-300 transition-colors truncate"
+                    >
+                      🕐 {search}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Popular Trains */}
+            <div className="pt-4 border-t border-white/10">
+              <span className="text-xs text-gray-500 uppercase tracking-wide mb-2 block">Popular Trains</span>
+              <div className="space-y-1">
+                {getPopularTrains().slice(0, 4).map((train) => (
+                  <button
+                    key={train.number}
+                    onClick={() => handleSendMessage(`What is train ${train.number}?`)}
+                    className="w-full text-left px-2 py-1.5 rounded text-xs text-gray-400 
+                             hover:bg-white/5 hover:text-gray-300 transition-colors truncate"
+                  >
+                    🚂 {train.number} - {train.name}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

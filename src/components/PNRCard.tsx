@@ -17,14 +17,28 @@ interface PNRCardProps {
 }
 
 export function PNRCard({ pnr }: PNRCardProps) {
-  const getStatusColor = (status: string) => {
+  if (!pnr) {
+    return (
+      <div className="glass rounded-xl overflow-hidden mt-2 p-4 text-center text-gray-400">
+        <p>PNR information not available</p>
+      </div>
+    );
+  }
+
+  const boardingStation = pnr.boardingStation || { name: 'Unknown', code: 'N/A' };
+  const destinationStation = pnr.destinationStation || { name: 'Unknown', code: 'N/A' };
+  const passengers = pnr.passengers || [];
+
+  const getStatusColor = (status: string | undefined) => {
+    if (!status) return 'text-gray-400 bg-gray-500/20';
     if (status.startsWith('CNF')) return 'text-green-400 bg-green-500/20';
     if (status.startsWith('RAC')) return 'text-yellow-400 bg-yellow-500/20';
     if (status.startsWith('WL')) return 'text-red-400 bg-red-500/20';
     return 'text-gray-400 bg-gray-500/20';
   };
 
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status: string | undefined) => {
+    if (!status) return <Clock className="w-4 h-4 text-yellow-400" />;
     if (status.startsWith('CNF')) return <CheckCircle className="w-4 h-4 text-green-400" />;
     if (status.startsWith('WL')) return <XCircle className="w-4 h-4 text-red-400" />;
     return <Clock className="w-4 h-4 text-yellow-400" />;
@@ -41,7 +55,7 @@ export function PNRCard({ pnr }: PNRCardProps) {
             </div>
             <div>
               <p className="text-sm text-amber-200">PNR Number</p>
-              <p className="font-mono font-bold text-xl text-white tracking-wider">{pnr.pnrNumber}</p>
+              <p className="font-mono font-bold text-xl text-white tracking-wider">{pnr.pnrNumber || 'N/A'}</p>
             </div>
           </div>
           <div className={`px-3 py-1.5 rounded-full ${
@@ -61,8 +75,8 @@ export function PNRCard({ pnr }: PNRCardProps) {
         <div className="flex items-center gap-3 mb-3">
           <Train className="w-5 h-5 text-orange-400" />
           <div>
-            <p className="font-semibold text-white">{pnr.trainName}</p>
-            <p className="text-sm text-gray-400 font-mono">{pnr.trainNumber}</p>
+            <p className="font-semibold text-white">{pnr.trainName || 'Unknown Train'}</p>
+            <p className="text-sm text-gray-400 font-mono">{pnr.trainNumber || 'N/A'}</p>
           </div>
         </div>
 
@@ -71,16 +85,16 @@ export function PNRCard({ pnr }: PNRCardProps) {
             <MapPin className="w-4 h-4 text-green-400 mt-1" />
             <div>
               <p className="text-xs text-gray-400">From</p>
-              <p className="text-sm font-medium text-white">{pnr.boardingStation.name}</p>
-              <p className="text-xs text-gray-500 font-mono">{pnr.boardingStation.code}</p>
+              <p className="text-sm font-medium text-white">{boardingStation.name}</p>
+              <p className="text-xs text-gray-500 font-mono">{boardingStation.code}</p>
             </div>
           </div>
           <div className="flex items-start gap-2">
             <MapPin className="w-4 h-4 text-red-400 mt-1" />
             <div>
               <p className="text-xs text-gray-400">To</p>
-              <p className="text-sm font-medium text-white">{pnr.destinationStation.name}</p>
-              <p className="text-xs text-gray-500 font-mono">{pnr.destinationStation.code}</p>
+              <p className="text-sm font-medium text-white">{destinationStation.name}</p>
+              <p className="text-xs text-gray-500 font-mono">{destinationStation.code}</p>
             </div>
           </div>
         </div>
@@ -93,12 +107,12 @@ export function PNRCard({ pnr }: PNRCardProps) {
           <span className="text-gray-400">Journey Date</span>
         </div>
         <span className="font-medium text-white">
-          {new Date(pnr.journeyDate).toLocaleDateString('en-IN', {
+          {pnr.journeyDate ? new Date(pnr.journeyDate).toLocaleDateString('en-IN', {
             weekday: 'short',
             day: 'numeric',
             month: 'short',
             year: 'numeric'
-          })}
+          }) : 'N/A'}
         </span>
       </div>
 
@@ -110,46 +124,48 @@ export function PNRCard({ pnr }: PNRCardProps) {
         </div>
 
         <div className="space-y-3">
-          {pnr.passengers.map((passenger) => (
+          {passengers.length === 0 ? (
+            <p className="text-gray-400 text-center py-4">No passenger data available</p>
+          ) : passengers.map((passenger, index) => (
             <div
-              key={passenger.number}
+              key={passenger?.number || index}
               className="glass-dark rounded-lg p-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-                    <span className="text-sm font-medium text-white">{passenger.number}</span>
+                    <span className="text-sm font-medium text-white">{passenger?.number || index + 1}</span>
                   </div>
                   <div>
-                    <p className="text-sm text-gray-400">Passenger {passenger.number}</p>
-                    <p className="text-xs text-gray-500">Class: {pnr.bookingClass}</p>
+                    <p className="text-sm text-gray-400">Passenger {passenger?.number || index + 1}</p>
+                    <p className="text-xs text-gray-500">Class: {pnr.bookingClass || 'N/A'}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {getStatusIcon(passenger.currentStatus)}
+                  {getStatusIcon(passenger?.currentStatus)}
                 </div>
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-gray-500 mb-1">Booking Status</p>
-                  <p className={`text-sm font-mono px-2 py-1 rounded ${getStatusColor(passenger.bookingStatus)}`}>
-                    {passenger.bookingStatus}
+                  <p className={`text-sm font-mono px-2 py-1 rounded ${getStatusColor(passenger?.bookingStatus)}`}>
+                    {passenger?.bookingStatus || 'N/A'}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 mb-1">Current Status</p>
-                  <p className={`text-sm font-mono px-2 py-1 rounded ${getStatusColor(passenger.currentStatus)}`}>
-                    {passenger.currentStatus}
+                  <p className={`text-sm font-mono px-2 py-1 rounded ${getStatusColor(passenger?.currentStatus)}`}>
+                    {passenger?.currentStatus || 'N/A'}
                   </p>
                 </div>
               </div>
 
-              {passenger.coach && (
+              {passenger?.coach && (
                 <div className="mt-3 flex items-center gap-4 text-xs text-gray-400">
                   <span>Coach: <span className="text-white">{passenger.coach}</span></span>
-                  <span>Berth: <span className="text-white">{passenger.berth}</span></span>
-                  <span>Type: <span className="text-white">{passenger.berthType}</span></span>
+                  <span>Berth: <span className="text-white">{passenger?.berth || 'N/A'}</span></span>
+                  <span>Type: <span className="text-white">{passenger?.berthType || 'N/A'}</span></span>
                 </div>
               )}
             </div>

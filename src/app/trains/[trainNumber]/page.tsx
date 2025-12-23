@@ -1,12 +1,8 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { Train, ArrowLeft, Clock, MapPin, Calendar, Utensils, Zap, Share2 } from 'lucide-react';
+import { Train, ArrowLeft, Clock, MapPin, Calendar, Utensils, Zap, Share2, ExternalLink } from 'lucide-react';
 import { Disclaimer } from '@/components/Disclaimer';
-import { LiveStatusLinks } from '@/components/LiveStatusLinks';
-import { RouteVisualization } from '@/components/RouteVisualization';
-import { FareEstimator } from '@/components/FareEstimator';
-import { DelayAnalysis, MOCK_DELAY_DATA } from '@/components/DelayAnalysis';
 
 // Train data (would normally come from API/database)
 const TRAINS_DATA: Record<string, any> = {
@@ -25,15 +21,7 @@ const TRAINS_DATA: Record<string, any> = {
     avgSpeed: 85,
     pantryAvailable: true,
     zone: 'ER',
-    route: [
-      { code: 'NDLS', name: 'New Delhi', arrival: null, departure: '16:55', day: 1, distance: 0, halt: 0 },
-      { code: 'CNB', name: 'Kanpur Central', arrival: '22:38', departure: '22:43', day: 1, distance: 440, halt: 5 },
-      { code: 'ALD', name: 'Prayagraj Junction', arrival: '00:35', departure: '00:40', day: 2, distance: 634, halt: 5 },
-      { code: 'MGS', name: 'Mughal Sarai', arrival: '02:55', departure: '03:00', day: 2, distance: 792, halt: 5 },
-      { code: 'GAYA', name: 'Gaya Junction', arrival: '04:55', departure: '05:00', day: 2, distance: 997, halt: 5 },
-      { code: 'DHN', name: 'Dhanbad Junction', arrival: '07:13', departure: '07:18', day: 2, distance: 1193, halt: 5 },
-      { code: 'HWH', name: 'Howrah Junction', arrival: '09:55', departure: null, day: 2, distance: 1447, halt: 0 }
-    ]
+    stops: ['NDLS', 'CNB', 'ALD', 'MGS', 'GAYA', 'DHN', 'HWH'],
   },
   '12951': {
     number: '12951',
@@ -50,14 +38,7 @@ const TRAINS_DATA: Record<string, any> = {
     avgSpeed: 86,
     pantryAvailable: true,
     zone: 'WR',
-    route: [
-      { code: 'NDLS', name: 'New Delhi', arrival: null, departure: '16:25', day: 1, distance: 0, halt: 0 },
-      { code: 'KOTA', name: 'Kota Junction', arrival: '22:03', departure: '22:08', day: 1, distance: 465, halt: 5 },
-      { code: 'RTM', name: 'Ratlam Junction', arrival: '00:40', departure: '00:45', day: 2, distance: 722, halt: 5 },
-      { code: 'BRC', name: 'Vadodara Junction', arrival: '03:25', departure: '03:35', day: 2, distance: 952, halt: 10 },
-      { code: 'ST', name: 'Surat', arrival: '05:05', departure: '05:15', day: 2, distance: 1092, halt: 10 },
-      { code: 'BCT', name: 'Mumbai Central', arrival: '08:35', departure: null, day: 2, distance: 1384, halt: 0 }
-    ]
+    stops: ['NDLS', 'KOTA', 'RTM', 'BRC', 'ST', 'BCT'],
   },
   '22435': {
     number: '22435',
@@ -74,12 +55,7 @@ const TRAINS_DATA: Record<string, any> = {
     avgSpeed: 95,
     pantryAvailable: true,
     zone: 'NR',
-    route: [
-      { code: 'NDLS', name: 'New Delhi', arrival: null, departure: '06:00', day: 1, distance: 0, halt: 0 },
-      { code: 'CNB', name: 'Kanpur Central', arrival: '09:10', departure: '09:12', day: 1, distance: 440, halt: 2 },
-      { code: 'ALD', name: 'Prayagraj Junction', arrival: '10:50', departure: '10:55', day: 1, distance: 634, halt: 5 },
-      { code: 'BSB', name: 'Varanasi Junction', arrival: '14:00', departure: null, day: 1, distance: 759, halt: 0 }
-    ]
+    stops: ['NDLS', 'CNB', 'ALD', 'BSB'],
   },
 };
 
@@ -97,8 +73,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'Train Not Found | RailQuery' };
   }
 
-  const title = `${train.number} ${train.name} - Schedule, Route, Stops | RailQuery`;
-  const description = `${train.name} (${train.number}) runs from ${train.source.name} to ${train.destination.name}. Duration: ${train.duration}. Classes: ${train.classes.join(', ')}. View complete schedule, route map, and fare estimates.`;
+  const title = `${train.number} ${train.name} - Schedule, Route | RailQuery`;
+  const description = `${train.name} (${train.number}) runs from ${train.source.name} to ${train.destination.name}. Duration: ${train.duration}. Classes: ${train.classes.join(', ')}.`;
 
   return {
     title,
@@ -107,25 +83,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       train.number,
       train.name,
       `${train.number} schedule`,
-      `${train.number} route`,
-      `${train.number} running status`,
       `${train.source.code} to ${train.destination.code}`,
-      `${train.source.name} to ${train.destination.name} train`,
       train.type,
       'Indian Railways',
-      'train schedule',
     ],
     openGraph: {
       title: `${train.number} ${train.name} | RailQuery`,
-      description: `Track ${train.name} schedule, route, and stops. ${train.source.name} to ${train.destination.name}.`,
+      description: `Track ${train.name} schedule and route. ${train.source.name} to ${train.destination.name}.`,
       url: `https://railquery.in/trains/${train.number}`,
       siteName: 'RailQuery',
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${train.number} ${train.name}`,
-      description: `${train.source.name} → ${train.destination.name} | ${train.duration}`,
     },
     alternates: {
       canonical: `https://railquery.in/trains/${train.number}`,
@@ -147,7 +113,6 @@ export default function TrainDetailPage({ params }: Props) {
     notFound();
   }
 
-  const delayData = MOCK_DELAY_DATA[params.trainNumber];
   const isDaily = train.runDays.length === 7;
 
   // Schema.org structured data
@@ -190,7 +155,7 @@ export default function TrainDetailPage({ params }: Props) {
         <header className="glass border-b border-white/10 sticky top-0 z-50">
           <div className="max-w-5xl mx-auto px-4 py-3">
             <div className="flex items-center gap-4">
-              <Link href="/" className="p-2 rounded-lg hover:bg-white/10 transition-colors">
+              <Link href="/trains" className="p-2 rounded-lg hover:bg-white/10 transition-colors">
                 <ArrowLeft className="w-5 h-5 text-gray-400" />
               </Link>
               <div className="flex items-center gap-2">
@@ -292,32 +257,80 @@ export default function TrainDetailPage({ params }: Props) {
           </div>
 
           {/* Main content grid */}
-          <div className="grid md:grid-cols-3 gap-6">
-            {/* Left column - Route & Live Status */}
-            <div className="md:col-span-2 space-y-6">
-              <RouteVisualization
-                trainNumber={train.number}
-                trainName={train.name}
-                route={train.route}
-                variant="vertical"
-              />
-              
-              <LiveStatusLinks trainNumber={train.number} variant="card" />
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* Route stops */}
+            <div className="glass-dark rounded-xl p-5">
+              <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-orange-400" />
+                Route Stops
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {train.stops.map((stop: string, index: number) => (
+                  <div key={stop} className="flex items-center gap-2">
+                    <span className={`px-3 py-1.5 rounded-lg text-sm font-mono ${
+                      index === 0 ? 'bg-green-500/20 text-green-400' :
+                      index === train.stops.length - 1 ? 'bg-red-500/20 text-red-400' :
+                      'bg-white/10 text-gray-300'
+                    }`}>
+                      {stop}
+                    </span>
+                    {index < train.stops.length - 1 && (
+                      <span className="text-gray-600">→</span>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
 
-            {/* Right column - Fare & Delay */}
-            <div className="space-y-6">
-              <FareEstimator
-                distance={train.distance}
-                trainType={train.type}
-                availableClasses={train.classes}
-              />
-              
-              {delayData && (
-                <DelayAnalysis {...delayData} />
-              )}
-              
-              <Disclaimer variant="card" />
+            {/* Official Links - NTES */}
+            <div className="glass-dark rounded-xl p-5">
+              <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <ExternalLink className="w-5 h-5 text-orange-400" />
+                Official Links
+              </h2>
+              <div className="space-y-3">
+                <a 
+                  href={`https://enquiry.indianrail.gov.in/mntes/q?opt=TrainRunning&trainNo=${train.number}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-3 bg-orange-500/10 border border-orange-500/30 
+                           rounded-lg hover:bg-orange-500/20 transition-colors group"
+                >
+                  <div>
+                    <div className="text-orange-400 font-medium">🔴 Live Running Status</div>
+                    <div className="text-xs text-gray-500">Real-time tracking on NTES</div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-orange-400 group-hover:translate-x-1 transition-transform" />
+                </a>
+                
+                <a 
+                  href={`https://www.irctc.co.in/nget/train-search`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-3 bg-blue-500/10 border border-blue-500/30 
+                           rounded-lg hover:bg-blue-500/20 transition-colors group"
+                >
+                  <div>
+                    <div className="text-blue-400 font-medium">🎫 Book Tickets</div>
+                    <div className="text-xs text-gray-500">Book on IRCTC</div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-blue-400 group-hover:translate-x-1 transition-transform" />
+                </a>
+                
+                <a 
+                  href={`https://enquiry.indianrail.gov.in/mntes/q?opt=TdTrn&trainNo=${train.number}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-3 bg-green-500/10 border border-green-500/30 
+                           rounded-lg hover:bg-green-500/20 transition-colors group"
+                >
+                  <div>
+                    <div className="text-green-400 font-medium">📋 Full Schedule</div>
+                    <div className="text-xs text-gray-500">Complete timetable on NTES</div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-green-400 group-hover:translate-x-1 transition-transform" />
+                </a>
+              </div>
             </div>
           </div>
 
@@ -339,11 +352,8 @@ export default function TrainDetailPage({ params }: Props) {
                 {train.pantryAvailable && ' Pantry car facilities are available on this train.'}
               </p>
               <p>
-                With an average speed of {train.avgSpeed} km/h, the {train.name} is one of the popular trains 
-                on the {train.source.name} - {train.destination.name} route under the {train.zone} (
-                {train.zone === 'ER' ? 'Eastern Railway' : 
-                 train.zone === 'WR' ? 'Western Railway' : 
-                 train.zone === 'NR' ? 'Northern Railway' : train.zone}) zone.
+                For accurate live running status, booking, and fares, please use the official links above to 
+                visit NTES (National Train Enquiry System) and IRCTC.
               </p>
             </div>
           </section>
