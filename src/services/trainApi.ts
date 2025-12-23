@@ -8,6 +8,7 @@ import { ParsedQuery, LiveStatus, TrainSchedule, PNRStatus, StationInfo, SearchR
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 // Mock data for when backend is not available
+// NOTE: This is DEMO data only. For real data, integrate with paid APIs or official sources.
 const mockTrains: Train[] = [
   {
     trainNumber: '12301',
@@ -54,6 +55,86 @@ const mockTrains: Train[] = [
     classes: [
       { code: 'EC', name: 'Executive Chair', available: true, fare: 2500 },
       { code: 'CC', name: 'AC Chair Car', available: true, fare: 1500 },
+    ],
+  },
+  {
+    trainNumber: '12581',
+    trainName: 'Shri Ganganagar - Jammu Tawi Express',
+    trainType: 'Superfast',
+    source: { code: 'SGNR', name: 'Shri Ganganagar' },
+    destination: { code: 'JAT', name: 'Jammu Tawi' },
+    departureTime: '16:30',
+    arrivalTime: '06:45',
+    duration: '14:15',
+    runningDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    classes: [
+      { code: '2A', name: 'AC 2-Tier', available: true, fare: 1800 },
+      { code: '3A', name: 'AC 3-Tier', available: true, fare: 1200 },
+      { code: 'SL', name: 'Sleeper', available: true, fare: 450 },
+    ],
+  },
+  {
+    trainNumber: '12002',
+    trainName: 'Bhopal Shatabdi Express',
+    trainType: 'Shatabdi',
+    source: { code: 'BPL', name: 'Bhopal Junction' },
+    destination: { code: 'NDLS', name: 'New Delhi' },
+    departureTime: '14:30',
+    arrivalTime: '22:25',
+    duration: '07:55',
+    runningDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    classes: [
+      { code: 'EC', name: 'Executive Chair', available: true, fare: 2100 },
+      { code: 'CC', name: 'AC Chair Car', available: true, fare: 1100 },
+    ],
+  },
+  {
+    trainNumber: '12627',
+    trainName: 'Karnataka Express',
+    trainType: 'Superfast',
+    source: { code: 'NDLS', name: 'New Delhi' },
+    destination: { code: 'SBC', name: 'KSR Bengaluru' },
+    departureTime: '21:15',
+    arrivalTime: '06:40',
+    duration: '33:25',
+    runningDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    classes: [
+      { code: '1A', name: 'First AC', available: true, fare: 5800 },
+      { code: '2A', name: 'AC 2-Tier', available: true, fare: 3400 },
+      { code: '3A', name: 'AC 3-Tier', available: true, fare: 2400 },
+      { code: 'SL', name: 'Sleeper', available: true, fare: 900 },
+    ],
+  },
+  {
+    trainNumber: '12259',
+    trainName: 'Sealdah Duronto Express',
+    trainType: 'Duronto',
+    source: { code: 'NDLS', name: 'New Delhi' },
+    destination: { code: 'SDAH', name: 'Sealdah' },
+    departureTime: '20:30',
+    arrivalTime: '11:55',
+    duration: '15:25',
+    runningDays: ['Mon', 'Wed', 'Fri'],
+    classes: [
+      { code: '1A', name: 'First AC', available: true, fare: 4100 },
+      { code: '2A', name: 'AC 2-Tier', available: true, fare: 2400 },
+      { code: '3A', name: 'AC 3-Tier', available: true, fare: 1700 },
+    ],
+  },
+  {
+    trainNumber: '12309',
+    trainName: 'Rajendra Nagar Rajdhani',
+    trainType: 'Rajdhani',
+    source: { code: 'NDLS', name: 'New Delhi' },
+    destination: { code: 'RJPB', name: 'Rajendra Nagar Terminal' },
+    departureTime: '17:15',
+    arrivalTime: '07:30',
+    duration: '14:15',
+    runningDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    classes: [
+      { code: '1A', name: 'First AC', available: true, fare: 3800 },
+      { code: '2A', name: 'AC 2-Tier', available: true, fare: 2300 },
+      { code: '3A', name: 'AC 3-Tier', available: true, fare: 1600 },
     ],
   },
 ];
@@ -126,11 +207,19 @@ async function processQueryMock(parsedQuery: ParsedQuery): Promise<{
   }
 }
 
-function getMockLiveStatus(trainIdentifier?: string): { success: boolean; data?: LiveStatus } {
+function getMockLiveStatus(trainIdentifier?: string): { success: boolean; data?: LiveStatus; message?: string } {
   const train = mockTrains.find(
     t => t.trainNumber === trainIdentifier || 
     t.trainName.toLowerCase().includes((trainIdentifier || '').toLowerCase())
-  ) || mockTrains[0];
+  );
+  
+  // If train not found, return error instead of default data
+  if (!train) {
+    return { 
+      success: false, 
+      message: `Train ${trainIdentifier} not found in our database. This is a demo with limited train data. For real-time status, please check NTES (enquiry.indianrail.gov.in).`
+    };
+  }
 
   const mockStatus: LiveStatus = {
     trainNumber: train.trainNumber,
@@ -181,11 +270,19 @@ function getMockLiveStatus(trainIdentifier?: string): { success: boolean; data?:
   return { success: true, data: mockStatus };
 }
 
-function getMockSchedule(trainIdentifier?: string): { success: boolean; data?: TrainSchedule } {
+function getMockSchedule(trainIdentifier?: string): { success: boolean; data?: TrainSchedule; message?: string } {
   const train = mockTrains.find(
     t => t.trainNumber === trainIdentifier || 
     t.trainName.toLowerCase().includes((trainIdentifier || '').toLowerCase())
-  ) || mockTrains[0];
+  );
+  
+  // If train not found, return error
+  if (!train) {
+    return { 
+      success: false, 
+      message: `Train ${trainIdentifier} not found. This demo has limited data. Check NTES for complete info.`
+    };
+  }
 
   const mockSchedule: TrainSchedule = {
     trainNumber: train.trainNumber,
