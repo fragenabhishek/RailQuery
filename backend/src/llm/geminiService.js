@@ -63,7 +63,7 @@ export async function queryGemini(userMessage, conversationHistory = []) {
 
   try {
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       systemInstruction: SYSTEM_PROMPT,
     });
 
@@ -136,7 +136,7 @@ export async function queryGeminiWithSearch(userMessage) {
 
   try {
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       systemInstruction: SYSTEM_PROMPT,
     });
 

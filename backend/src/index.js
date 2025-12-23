@@ -6,6 +6,7 @@
  * Node.js 18+ | Express
  */
 
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { trainRoutes, stationRoutes, statusRoutes, chatRoutes, delayRoutes, fareRoutes } from './routes/index.js';
